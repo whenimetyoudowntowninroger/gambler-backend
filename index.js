@@ -285,5 +285,19 @@ app.get("/api/balance", async (req, res) => {
 
 // ── HEALTH ────────────────────────────────────────────
 app.get("/", (req, res) => res.json({ ok: true }));
-
+// ── DEBUG: test the key directly ──────────────────────
+app.get("/api/debug-key", async (req, res) => {
+  try {
+    const key = (process.env.RBX_OPEN_CLOUD_KEY || "").trim();
+    const r = await fetch("https://apis.roblox.com/api-keys/v1/introspect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: key }),
+    });
+    const data = await r.json();
+    res.json({ keyLength: key.length, keyStart: key.substring(0, 10), robloxResponse: data });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
 app.listen(process.env.PORT || 3000, () => console.log("up"));
