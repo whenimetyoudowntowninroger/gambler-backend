@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 const app = express();
 app.use(express.json());
 app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN || "*",
+origin: "https://rbxbet.netlify.app",
   credentials: true,
 }));
 
