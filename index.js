@@ -1,4 +1,4 @@
-// server/index.js — cookie auth, deposit create, all routes
+// server/index.js — full backend, cookie auth, working deposit
 import express from "express";
 import cors from "cors";
 import crypto from "crypto";
@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 const app = express();
 app.use(express.json());
 app.use(cors({
-origin: "https://rbxbet.netlify.app",
+  origin: "https://rbxbet.netlify.app",
   credentials: true,
 }));
 
@@ -35,6 +35,7 @@ const sb = createClient(
 
 // ── Roblox ────────────────────────────────────────────
 const RBX_API = "https://apis.roblox.com";
+// Trim only outer whitespace. Do not cut the string.
 const RBX_KEY = (process.env.RBX_OPEN_CLOUD_KEY || "").trim();
 const UNIVERSE_ID = process.env.RBX_UNIVERSE_ID;
 
@@ -65,10 +66,13 @@ async function logTx(userId, kind, robux, status, extra = {}) {
 // ── create a game pass via Roblox Open Cloud ──────────
 async function createDepositPass(priceRobux, label) {
   const form = new FormData();
-  form.append("name", `dep-${label}-${Date.now()}`);
+  // Short unique ID to avoid the 50-character limit
+  const shortId = crypto.randomBytes(4).toString("hex");
+  form.append("name", `p-${shortId}-${priceRobux}`);
   form.append("description", "deposit");
   form.append("price", String(priceRobux));
   form.append("isForSale", "true");
+  
   const res = await fetch(
     `${RBX_API}/game-passes/v1/universes/${UNIVERSE_ID}/game-passes`,
     { method: "POST", headers: { "x-api-key": RBX_KEY }, body: form }
@@ -283,9 +287,7 @@ app.get("/api/balance", async (req, res) => {
   }
 });
 
-// ── HEALTH ────────────────────────────────────────────
-app.get("/", (req, res) => res.json({ ok: true }));
-// ── DEBUG: test the key directly ──────────────────────
+// ── DEBUG KEY ─────────────────────────────────────────
 app.get("/api/debug-key", async (req, res) => {
   try {
     const key = (process.env.RBX_OPEN_CLOUD_KEY || "").trim();
@@ -300,4 +302,8 @@ app.get("/api/debug-key", async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+
+// ── HEALTH ────────────────────────────────────────────
+app.get("/", (req, res) => res.json({ ok: true }));
+
 app.listen(process.env.PORT || 3000, () => console.log("up"));
