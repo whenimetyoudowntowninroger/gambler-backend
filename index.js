@@ -1,4 +1,4 @@
-// server/index.js — full backend, cookie auth, working deposit
+// server/index.js — full backend, working deposit & withdraw
 import express from "express";
 import cors from "cors";
 import crypto from "crypto";
@@ -35,7 +35,6 @@ const sb = createClient(
 
 // ── Roblox ────────────────────────────────────────────
 const RBX_API = "https://apis.roblox.com";
-// Trim only outer whitespace. Do not cut the string.
 const RBX_KEY = (process.env.RBX_OPEN_CLOUD_KEY || "").trim();
 const UNIVERSE_ID = process.env.RBX_UNIVERSE_ID;
 
@@ -64,12 +63,11 @@ async function logTx(userId, kind, robux, status, extra = {}) {
 }
 
 // ── create a game pass via Roblox Open Cloud ──────────
-async function createDepositPass(priceRobux, label) {
+async function createPass(priceRobux, prefix) {
   const form = new FormData();
-  // Short unique ID to avoid the 50-character limit
   const shortId = crypto.randomBytes(4).toString("hex");
-  form.append("name", `p-${shortId}-${priceRobux}`);
-  form.append("description", "deposit");
+  form.append("name", `${prefix}-${shortId}-${priceRobux}`);
+  form.append("description", prefix === "wd" ? "withdrawal" : "deposit");
   form.append("price", String(priceRobux));
   form.append("isForSale", "true");
   
@@ -89,7 +87,7 @@ app.post("/api/deposit/create", async (req, res) => {
     if (!robux || robux < 2) {
       return res.status(400).json({ error: "minimum deposit is 2 robux" });
     }
-    const pass = await createDepositPass(robux, `dp-${req.userId}`);
+    const pass = await createPass(robux, "dp");
     await logTx(req.userId, "deposit", robux, "pending", {
       gamePassId: pass.gamePassId,
       stage: "created",
@@ -126,16 +124,30 @@ app.post("/api/deposit", async (req, res) => {
   }
 });
 
-// ── WITHDRAW ──────────────────────────────────────────
+// ── WITHDRAW: create the pass for the user ────────────
 app.post("/api/withdraw", async (req, res) => {
   try {
     const { robux } = req.body;
     const bal = await getBalance(req.userId);
-    if (bal < robux) return res.status(400).json({ error: "insufficient" });
-    const pass = await createDepositPass(robux, `wd-${req.userId}`);
+    if (bal < robux) return res.status(400).json({ error: "insufficient balance" });
+
+    // Create the withdrawal pass
+    const pass = await createPass(robux, "wd");
+    
+    // Deduct the balance immediately to prevent double-spending
     await addBalance(req.userId, -robux);
-    await logTx(req.userId, "withdraw", robux, "pending", { gamePassId: pass.gamePassId });
-    res.json({ ok: true, gamePassId: pass.gamePassId, note: "stock account must buy this pass" });
+    
+    await logTx(req.userId, "withdraw", robux, "pending", { 
+      gamePassId: pass.gamePassId,
+      stockAccountRequired: true 
+    });
+    
+    res.json({ 
+      ok: true, 
+      gamePassId: pass.gamePassId, 
+      buyUrl: `https://www.roblox.com/game-pass/${pass.gamePassId}/`,
+      note: "Withdrawal created. Stock account must buy this pass to complete." 
+    });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
