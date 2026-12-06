@@ -35,7 +35,7 @@ const sb = createClient(
 
 // ── Roblox ────────────────────────────────────────────
 const RBX_API = "https://apis.roblox.com";
-const RBX_KEY = process.env.RBX_OPEN_CLOUD_KEY;
+const RBX_KEY = (process.env.RBX_OPEN_CLOUD_KEY || "").trim();
 const UNIVERSE_ID = process.env.RBX_UNIVERSE_ID;
 
 // ── helpers ───────────────────────────────────────────
